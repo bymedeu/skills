@@ -1,0 +1,17 @@
+{
+  "name": "skills",
+  "version": "0.1.1",
+  "description": "Usage-aware handoffs and optional continuation across five-hour quota resets.",
+  "author": {"name": "bymedeu"},
+  "homepage": "https://github.com/bymedeu/skills",
+  "repository": "https://github.com/bymedeu/skills",
+  "license": "MIT",
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Skills",
+    "shortDescription": "Usage handoffs and resets",
+    "developerName": "bymedeu",
+    "category": "Productivity",
+    "capabilities": []
+  }
+}

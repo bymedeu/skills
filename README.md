@@ -39,7 +39,9 @@ Inspect existing folders before updating them. `~/.agents/skills` is the documen
 
 ### ChatGPT Work and another account
 
-On eligible accounts, go to **Plugins → Skills → Add → Upload from your computer**, then upload individual skill ZIPs from [Releases](https://github.com/bymedeu/skills/releases). Availability depends on your account and workspace. Install separately on your main account; local installation does not establish an account-level ChatGPT installation.
+On eligible accounts, use **Plugins → Skills → Add → Upload from your computer** (or the plugin archive uploader shown by your app), then upload **[skills-plugin.zip](https://github.com/bymedeu/skills/releases/latest/download/skills-plugin.zip)**. It contains both skills under `skills/<name>/SKILL.md`, plus portable and Codex compatibility manifests. Availability depends on your account and workspace. Install separately on your main account; local installation does not establish an account-level ChatGPT installation.
+
+The individual `usage-handoff.zip` and `continuous-usage.zip` files are raw standalone skill archives. Do not use them in an uploader that asks for plugin content or `.codex-plugin/plugin.json`; use `skills-plugin.zip` there.
 
 The Work environment still needs a reachable, signed-in Codex runtime or an authenticated usage tool exposed to the agent. Uploading a skill does not grant account usage access. Code can be reused across accounts; credentials and quota remain separate. See [account setup and activation](docs/activation.md).
 

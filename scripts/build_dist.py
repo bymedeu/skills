@@ -15,7 +15,7 @@ def archive(path, files):
     with zipfile.ZipFile(path) as output:
         if output.testzip() is not None:
             raise RuntimeError(f"Invalid archive: {path.name}")
-    print(path.relative_to(ROOT))
+    print(path)
 
 
 def skill_archives(dist):
@@ -42,6 +42,8 @@ def source_files():
         "README.md",
         "LICENSE",
         ".gitignore",
+        "plugin.json",
+        ".codex-plugin",
         ".github",
         "docs",
         "scripts",
@@ -64,10 +66,24 @@ def distributable(path):
     )
 
 
+def plugin_archive(dist):
+    files = [
+        (ROOT / name, Path(name))
+        for name in ("plugin.json", ".codex-plugin/plugin.json", "LICENSE")
+    ]
+    for name in NAMES:
+        source = ROOT / "skills" / name
+        for path in sorted(source.rglob("*")):
+            if distributable(path):
+                files.append((path, path.relative_to(ROOT)))
+    archive(dist / "skills-plugin.zip", files)
+
+
 def main():
     dist = ROOT / "dist"
     dist.mkdir(exist_ok=True)
     skill_archives(dist)
+    plugin_archive(dist)
     archive(dist / "skills-source.zip", source_files())
 
 

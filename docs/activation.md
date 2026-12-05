@@ -36,7 +36,7 @@ Confirm the runtime sign-in separately before trusting the percentages. The outp
 
 ## ChatGPT Work on another account/device
 
-Where supported, use **Plugins → Skills → Add → Upload from your computer** on the main account to import each release ZIP. Account and workspace settings control availability. If your account has no upload surface, a GitHub URL by itself does not install an account-level skill.
+Where supported, use **Plugins → Skills → Add → Upload from your computer** (or the plugin uploader presented by your app) on the main account to import `skills-plugin.zip` from the latest release. This is the archive containing both skills and plugin manifests. The individual raw skill ZIPs do not satisfy plugin archive uploaders. Account and workspace settings control availability. If your account has no upload surface, a GitHub URL by itself does not install an account-level skill.
 
 The Work execution environment must also expose an authenticated usage reader or be able to run the bundled script against a signed-in Codex runtime. Uploading the skill does not create that capability. Do not paste account access tokens into chat, the skill, or GitHub to bridge this gap.
 

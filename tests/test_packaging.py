@@ -52,6 +52,11 @@ class PluginArchiveTests(unittest.TestCase):
                 for name in ("plugin.json", ".codex-plugin/plugin.json"):
                     manifest = json.loads(archive.read(name))
                     self.assertEqual(manifest["name"], "check-limits")
+                    interface = (
+                        manifest.get("interface")
+                        or manifest["extensions"]["com.openai"]["interface"]
+                    )
+                    self.assertLessEqual(len(interface["shortDescription"]), 30)
 
 
 if __name__ == "__main__":

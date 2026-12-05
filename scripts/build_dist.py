@@ -81,7 +81,7 @@ def plugin_manifests(name):
             )
         interface = portable["extensions"]["com.openai"]["interface"]
         interface["displayName"] = "Check Limits"
-        interface["shortDescription"] = "Read allowance and task budgets"
+        interface["shortDescription"] = "Read quota and task budgets"
         compatibility["interface"] = interface.copy()
     return {"plugin.json": portable, ".codex-plugin/plugin.json": compatibility}
 

@@ -1,4 +1,4 @@
 interface:
   display_name: "Check Limits"
   short_description: "Read quota JSON and respect task allowance targets"
-  default_prompt: "Use $check-limits and continue this task until 30% of the five-hour allowance remains."
+  default_prompt: "Use $check-limits to read my allowance silently and apply any task budget I explicitly specify."

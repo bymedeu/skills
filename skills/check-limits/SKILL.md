@@ -7,6 +7,8 @@ description: Read five-hour and weekly account allowance as JSON for agent decis
 
 Fetch current account allowance for the agent's decisions. Do not add a routine percentage footer or show raw JSON to the user unless asked. This skill does not create handoff files or wait for resets; separately activated handoff/continuous-work instructions still apply.
 
+There is **no default stop threshold**. Any number in the examples below is illustrative. Apply a threshold only when the user requests one for the current task; the request may use any valid percentage or either supported window.
+
 ## Read current allowance
 
 Use a provided authenticated usage tool when available. Otherwise, run the bundled script using this skill's actual installed directory:

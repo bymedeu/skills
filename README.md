@@ -63,8 +63,8 @@ To make silent checks a local default, add this to global `AGENTS.md`:
 ```md
 Load check-limits for multi-step tasks and when I ask about limits or give a
 remaining-allowance target. Read quota silently for agent decisions; do not show
-routine usage updates. If I say "continue until you have 30% of the five-hour
-limit", stop at 30% remaining or below. Reuse fresh quota reads from other skills.
+routine usage updates. There is no default stop threshold: apply only the target
+I specify for the current task. Reuse fresh quota reads from other skills.
 ```
 
 Protect progress during a task:

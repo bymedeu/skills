@@ -6,100 +6,110 @@ import datetime as dt
 import json
 import math
 import os
-from pathlib import Path
 import queue
 import subprocess
 import sys
 import threading
 import time
+from pathlib import Path
 
 
 class UsageError(Exception):
     pass
 
 
-def fetch_snapshot(codex="codex", timeout=40):
-    try:
-        proc = subprocess.Popen(
-            [codex, "app-server", "--stdio"],
-            stdin=subprocess.PIPE,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL,
-            text=True,
-            bufsize=1,
-        )
-    except OSError as exc:
-        raise UsageError(
-            "Cannot start Codex. Install it and sign in with ChatGPT on this host."
-        ) from exc
-    messages = queue.Queue()
+class RpcSession:
+    def __init__(self, codex, timeout):
+        try:
+            self.proc = subprocess.Popen(
+                [codex, "app-server", "--stdio"],
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.DEVNULL,
+                text=True,
+                bufsize=1,
+            )
+        except OSError as exc:
+            raise UsageError(
+                "Cannot start Codex. Install it and sign in with ChatGPT on this host."
+            ) from exc
+        self.messages = queue.Queue()
+        self.deadline = time.monotonic() + timeout
+        threading.Thread(target=self.read_output, daemon=True).start()
 
-    def reader():
-        for line in proc.stdout:
+    def read_output(self):
+        for line in self.proc.stdout:
             try:
-                messages.put(json.loads(line))
+                self.messages.put(json.loads(line))
             except json.JSONDecodeError:
                 continue
-        messages.put(None)
+        self.messages.put(None)
 
-    threading.Thread(target=reader, daemon=True).start()
-    deadline = time.monotonic() + timeout
+    def send(self, message):
+        self.proc.stdin.write(json.dumps(message) + "\n")
+        self.proc.stdin.flush()
 
-    def send(message):
-        proc.stdin.write(json.dumps(message) + "\n")
-        proc.stdin.flush()
-
-    def receive(request_id):
+    def receive(self, request_id):
         while True:
-            remaining = deadline - time.monotonic()
+            remaining = self.deadline - time.monotonic()
             if remaining <= 0:
                 raise UsageError("Usage request timed out; quota is unknown.")
             try:
-                message = messages.get(timeout=remaining)
+                message = self.messages.get(timeout=remaining)
             except queue.Empty as exc:
                 raise UsageError("Usage request timed out; quota is unknown.") from exc
             if message is None:
                 raise UsageError("Codex app-server exited before returning usage.")
             if message.get("id") != request_id:
                 continue
-            if "error" in message:
-                code = message["error"].get("code", "unknown")
-                raise UsageError(
-                    f"Usage RPC failed (code {code}). Check sign-in, network, and CLI version."
-                )
-            if "result" not in message:
-                raise UsageError("Usage RPC returned no result.")
-            return message["result"]
+            return self.result(message)
 
+    @staticmethod
+    def result(message):
+        if "error" in message:
+            code = message["error"].get("code", "unknown")
+            raise UsageError(
+                f"Usage RPC failed (code {code}). Check sign-in, network, and CLI version."
+            )
+        if "result" not in message:
+            raise UsageError("Usage RPC returned no result.")
+        return message["result"]
+
+    def close(self):
+        try:
+            self.proc.stdin.close()
+        except OSError:
+            pass
+        if self.proc.poll() is None:
+            self.proc.terminate()
+        try:
+            self.proc.wait(timeout=3)
+        except subprocess.TimeoutExpired:
+            self.proc.kill()
+            self.proc.wait()
+        self.proc.stdout.close()
+
+
+def fetch_snapshot(codex="codex", timeout=40):
+    session = RpcSession(codex, timeout)
     try:
-        send(
+        session.send(
             {
                 "id": 1,
                 "method": "initialize",
                 "params": {"clientInfo": {"name": "usage_guard", "version": "1.0.0"}},
             }
         )
-        receive(1)
-        send({"method": "initialized"})
-        send({"id": 2, "method": "account/rateLimits/read"})
-        return receive(2)
+        session.receive(1)
+        session.send({"method": "initialized"})
+        session.send({"id": 2, "method": "account/rateLimits/read"})
+        return session.receive(2)
     except (BrokenPipeError, OSError) as exc:
         raise UsageError(
             "Lost connection to Codex app-server; quota is unknown."
         ) from exc
     finally:
-        try:
-            proc.stdin.close()
-        except OSError:
-            pass
-        if proc.poll() is None:
-            proc.terminate()
-        try:
-            proc.wait(timeout=3)
-        except subprocess.TimeoutExpired:
-            proc.kill()
-            proc.wait()
-        proc.stdout.close()
+        session.close()
 
 
 def number(value):
@@ -110,12 +120,10 @@ def number(value):
     )
 
 
-def normalize(payload, threshold=5, limit_id="codex", now=None):
-    now = time.time() if now is None else now
+def select_bucket(payload, limit_id):
     if not isinstance(payload, dict):
         raise UsageError("Usage response is not an object.")
-    if "result" in payload:
-        payload = payload["result"]
+    payload = payload.get("result", payload)
     if not isinstance(payload, dict):
         raise UsageError("Usage result is not an object.")
     buckets = payload.get("rateLimitsByLimitId") or {}
@@ -128,56 +136,68 @@ def normalize(payload, threshold=5, limit_id="codex", now=None):
         raise UsageError(
             f"No quota data for bucket {limit_id!r}; do not assume allowance is available."
         )
-    windows = []
-    for field in ("primary", "secondary"):
-        raw = bucket.get(field)
-        if raw is None:
-            continue
-        if not isinstance(raw, dict):
-            raise UsageError("Malformed quota window.")
-        used, duration, reset = (
-            raw.get("usedPercent"),
-            raw.get("windowDurationMins"),
-            raw.get("resetsAt"),
-        )
-        if not number(used) or used < 0 or not number(duration) or duration <= 0:
-            raise UsageError(
-                "Quota percentage or window duration is missing or invalid."
-            )
-        if reset is not None and (not number(reset) or reset <= 0):
-            raise UsageError("Quota reset timestamp is invalid.")
-        kind = {300: "five_hour", 10080: "weekly"}.get(duration, "other")
-        remaining = max(0, min(100, 100 - used))
-        windows.append(
-            {
-                "field": field,
-                "kind": kind,
-                "duration_minutes": duration,
-                "used_percent": used,
-                "remaining_percent": remaining,
-                "low": remaining <= threshold,
-                "resets_at": reset,
-                "resets_at_utc": dt.datetime.fromtimestamp(
-                    reset, dt.timezone.utc
-                ).isoformat()
-                if reset
-                else None,
-                "seconds_until_reset": max(0, math.ceil(reset - now))
-                if reset
-                else None,
-            }
-        )
+    return bucket
+
+
+def validate_window(raw):
+    if not isinstance(raw, dict):
+        raise UsageError("Malformed quota window.")
+    used, duration, reset = (
+        raw.get("usedPercent"),
+        raw.get("windowDurationMins"),
+        raw.get("resetsAt"),
+    )
+    if not number(used) or used < 0 or not number(duration) or duration <= 0:
+        raise UsageError("Quota percentage or window duration is missing or invalid.")
+    if reset is not None and (not number(reset) or reset <= 0):
+        raise UsageError("Quota reset timestamp is invalid.")
+    return used, duration, reset
+
+
+def normalize_window(raw, field, threshold, now):
+    used, duration, reset = validate_window(raw)
+    remaining = max(0, min(100, 100 - used))
+    reset_utc = (
+        dt.datetime.fromtimestamp(reset, dt.timezone.utc).isoformat() if reset else None
+    )
+    return {
+        "field": field,
+        "kind": {300: "five_hour", 10080: "weekly"}.get(duration, "other"),
+        "duration_minutes": duration,
+        "used_percent": used,
+        "remaining_percent": remaining,
+        "low": remaining <= threshold,
+        "resets_at": reset,
+        "resets_at_utc": reset_utc,
+        "seconds_until_reset": max(0, math.ceil(reset - now)) if reset else None,
+    }
+
+
+def wait_target(low, now):
+    if not low:
+        return None
+    for window in low:
+        if window["kind"] != "five_hour":
+            return None
+        if not window["resets_at"] or window["resets_at"] <= now:
+            return None
+    return max(window["resets_at"] for window in low)
+
+
+def normalize(payload, threshold=5, limit_id="codex", now=None):
+    now = time.time() if now is None else now
+    bucket = select_bucket(payload, limit_id)
+    windows = [
+        normalize_window(bucket[field], field, threshold, now)
+        for field in ("primary", "secondary")
+        if bucket.get(field) is not None
+    ]
     if not windows:
         raise UsageError("Server returned no quota windows; quota is unknown.")
     low = [window for window in windows if window["low"]]
-    unsupported_low = any(window["kind"] != "five_hour" for window in low)
-    waitable = (
-        bool(low)
-        and not unsupported_low
-        and all(window["resets_at"] and window["resets_at"] > now for window in low)
-    )
+    target = wait_target(low, now)
     action = "handoff" if low else "continue"
-    if low and waitable:
+    if target is not None:
         action = "handoff_then_wait_if_requested"
     return {
         "status": "ok",
@@ -188,7 +208,7 @@ def normalize(payload, threshold=5, limit_id="codex", now=None):
         "windows": windows,
         "handoff_required": bool(low),
         "action": action,
-        "wait_until": max(window["resets_at"] for window in low) if waitable else None,
+        "wait_until": target,
         "note": "Quota percentages are not an exact remaining-token budget.",
     }
 
@@ -221,7 +241,7 @@ def wait_for_reset(fetch, threshold, limit_id, max_wait, buffer_seconds=15):
         # Never infer a replenishment from the clock alone. Fetch again.
 
 
-def main():
+def parse_args():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--codex", default=os.environ.get("USAGE_GUARD_CODEX_BIN", "codex")
@@ -241,28 +261,39 @@ def main():
     )
     parser.add_argument("--max-wait-seconds", type=float, default=21600)
     args = parser.parse_args()
+    validate_args(parser, args)
+    return args
+
+
+def validate_args(parser, args):
     if not math.isfinite(args.threshold) or not 0 <= args.threshold < 100:
         parser.error("--threshold must be between 0 and 100 (exclusive of 100)")
-    if (
-        not math.isfinite(args.timeout)
-        or args.timeout <= 0
-        or not math.isfinite(args.max_wait_seconds)
-        or args.max_wait_seconds <= 0
-    ):
-        parser.error("timeouts must be finite and positive")
+    for value in (args.timeout, args.max_wait_seconds):
+        if not math.isfinite(value) or value <= 0:
+            parser.error("timeouts must be finite and positive")
     if args.input and args.wait:
         parser.error("--wait requires live usage, not --input")
+
+
+def run(args):
+    def fetch():
+        return fetch_snapshot(args.codex, args.timeout)
+
+    if args.wait:
+        return wait_for_reset(
+            fetch, args.threshold, args.limit_id, args.max_wait_seconds
+        )
+    payload = json.loads(args.input.read_text()) if args.input else fetch()
+    result = normalize(payload, args.threshold, args.limit_id)
+    if args.input:
+        result["source"] = "offline_input"
+    return result
+
+
+def main():
+    args = parse_args()
     try:
-        fetch = lambda: fetch_snapshot(args.codex, args.timeout)
-        if args.wait:
-            result = wait_for_reset(
-                fetch, args.threshold, args.limit_id, args.max_wait_seconds
-            )
-        else:
-            payload = json.loads(args.input.read_text()) if args.input else fetch()
-            result = normalize(payload, args.threshold, args.limit_id)
-            if args.input:
-                result["source"] = "offline_input"
+        result = run(args)
         print(json.dumps(result, indent=2))
         return 2 if result["handoff_required"] else 0
     except (UsageError, OSError, ValueError, OverflowError) as exc:

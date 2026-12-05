@@ -1,9 +1,11 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "skills",
-  "version": "0.1.1",
-  "description": "Usage-aware handoffs and optional continuation across five-hour quota resets.",
-  "author": {"name": "bymedeu"},
+  "version": "0.2.0",
+  "description": "Check account limits, save usage-aware handoffs, and optionally continue across resets.",
+  "author": {
+    "name": "bymedeu"
+  },
   "homepage": "https://github.com/bymedeu/skills",
   "repository": "https://github.com/bymedeu/skills",
   "license": "MIT",
@@ -11,7 +13,7 @@
     "com.openai": {
       "interface": {
         "displayName": "Skills",
-        "shortDescription": "Usage handoffs and resets",
+        "shortDescription": "Check limits and save progress",
         "developerName": "bymedeu",
         "category": "Productivity",
         "capabilities": []

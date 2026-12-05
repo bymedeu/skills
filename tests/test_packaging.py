@@ -27,13 +27,31 @@ class PluginArchiveTests(unittest.TestCase):
                 self.assertEqual(compatibility["skills"], "./skills/")
                 for name in build.NAMES:
                     self.assertIn(f"skills/{name}/SKILL.md", archive.namelist())
-                    self.assertIn(
-                        f"skills/{name}/scripts/usage_guard.py", archive.namelist()
+                    script = (
+                        "check_limits.py"
+                        if name == "check-limits"
+                        else "usage_guard.py"
                     )
+                    self.assertIn(f"skills/{name}/scripts/{script}", archive.namelist())
                 self.assertNotIn("SKILL.md", archive.namelist())
                 self.assertFalse(
                     any("__pycache__" in name for name in archive.namelist())
                 )
+
+    def test_check_limits_upload_contains_only_requested_skill(self):
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory)
+            build.plugin_archive(
+                output, ("check-limits",), "check-limits", "check-limits-plugin.zip"
+            )
+            with zipfile.ZipFile(output / "check-limits-plugin.zip") as archive:
+                skills = [
+                    name for name in archive.namelist() if name.endswith("/SKILL.md")
+                ]
+                self.assertEqual(skills, ["skills/check-limits/SKILL.md"])
+                for name in ("plugin.json", ".codex-plugin/plugin.json"):
+                    manifest = json.loads(archive.read(name))
+                    self.assertEqual(manifest["name"], "check-limits")
 
 
 if __name__ == "__main__":

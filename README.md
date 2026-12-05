@@ -9,10 +9,11 @@ A small collection of [Agent Skills](https://agentskills.io) for repeatable agen
 
 | Skill | Purpose |
 | --- | --- |
+| [check-limits](skills/check-limits) | Read account allowance silently as JSON for the agent; follow task budgets such as "continue until 30% of the five-hour allowance remains." |
 | [usage-handoff](skills/usage-handoff) | Check five-hour and weekly account allowance; save `handoff.md` or a chat handoff at **5% remaining or below**. |
 | [continuous-usage](skills/continuous-usage) | When explicitly requested, save a handoff, wait for a five-hour reset, verify fresh quota, and resume the same task. |
 
-Both currently target ChatGPT-backed Codex runtimes. Low weekly allowance causes a handoff and stop; a five-hour reset cannot replenish the weekly window.
+These skills target ChatGPT-backed Codex runtimes. Low weekly allowance causes a handoff and stop under the handoff/continuous workflows; a five-hour reset cannot replenish the weekly window.
 
 ## Install
 
@@ -20,6 +21,7 @@ In the Codex account/profile where you want these skills, ask:
 
 ```text
 Use $skill-installer to install these skills:
+https://github.com/bymedeu/skills/tree/main/skills/check-limits
 https://github.com/bymedeu/skills/tree/main/skills/usage-handoff
 https://github.com/bymedeu/skills/tree/main/skills/continuous-usage
 ```
@@ -31,6 +33,7 @@ For a fresh manual local installation:
 ```sh
 gh repo clone bymedeu/skills
 mkdir -p "$HOME/.agents/skills"
+cp -R skills/skills/check-limits "$HOME/.agents/skills/"
 cp -R skills/skills/usage-handoff "$HOME/.agents/skills/"
 cp -R skills/skills/continuous-usage "$HOME/.agents/skills/"
 ```
@@ -39,13 +42,30 @@ Inspect existing folders before updating them. `~/.agents/skills` is the documen
 
 ### ChatGPT Work and another account
 
-On eligible accounts, use **Plugins → Skills → Add → Upload from your computer** (or the plugin archive uploader shown by your app), then upload **[skills-plugin.zip](https://github.com/bymedeu/skills/releases/latest/download/skills-plugin.zip)**. It contains both skills under `skills/<name>/SKILL.md`, plus portable and Codex compatibility manifests. Availability depends on your account and workspace. Install separately on your main account; local installation does not establish an account-level ChatGPT installation.
+On eligible accounts, use **Plugins → Skills → Add → Upload from your computer** (or the plugin archive uploader shown by your app), then upload **[skills-plugin.zip](https://github.com/bymedeu/skills/releases/latest/download/skills-plugin.zip)** for all three skills, or **[check-limits-plugin.zip](https://github.com/bymedeu/skills/releases/latest/download/check-limits-plugin.zip)** for only the silent limit-checking skill. Both use `skills/<name>/SKILL.md` with portable and Codex compatibility manifests. Availability depends on your account and workspace. Install separately on your main account; local installation does not establish an account-level ChatGPT installation.
 
 The individual `usage-handoff.zip` and `continuous-usage.zip` files are raw standalone skill archives. Do not use them in an uploader that asks for plugin content or `.codex-plugin/plugin.json`; use `skills-plugin.zip` there.
 
 The Work environment still needs a reachable, signed-in Codex runtime or an authenticated usage tool exposed to the agent. Uploading a skill does not grant account usage access. Code can be reused across accounts; credentials and quota remain separate. See [account setup and activation](docs/activation.md).
 
 ## Use
+
+Give the agent a quota-bounded task:
+
+```text
+Continue this task until you have 30% of the five-hour allowance remaining.
+```
+
+With `check-limits` installed and selected, this means stop at **30% remaining or below**. It reads JSON silently, checks between work steps, and does not add routine usage footers. A request to stop at 30% **used** means 70% remaining instead. An in-flight request may cross the threshold, so this is not an exact percentage guarantee.
+
+To make silent checks a local default, add this to global `AGENTS.md`:
+
+```md
+Load check-limits for multi-step tasks and when I ask about limits or give a
+remaining-allowance target. Read quota silently for agent decisions; do not show
+routine usage updates. If I say "continue until you have 30% of the five-hour
+limit", stop at 30% remaining or below. Reuse fresh quota reads from other skills.
+```
 
 Protect progress during a task:
 

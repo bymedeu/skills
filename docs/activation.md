@@ -5,7 +5,8 @@
 | What you want | What to configure |
 | --- | --- |
 | Make the workflow available to an agent | Install the skill in a discovery location or in that account's supported Skills surface |
-| Use it for this task | Say `Use $usage-handoff` or `Use $continuous-usage` |
+| Use it for this task | Say `Use $check-limits`, `Use $usage-handoff`, or `Use $continuous-usage` |
+| Stop work at a chosen remaining allowance | With check-limits active, say "continue until 30% of the five-hour allowance remains" |
 | Let the agent select it when relevant | Keep implicit invocation enabled (the default) |
 | Require handoff checks for multi-step local Codex tasks | Append the README's instruction snippet to global `AGENTS.md` |
 | Require it only in one project | Append the snippet to that project's `AGENTS.md` |
@@ -36,7 +37,7 @@ Confirm the runtime sign-in separately before trusting the percentages. The outp
 
 ## ChatGPT Work on another account/device
 
-Where supported, use **Plugins → Skills → Add → Upload from your computer** (or the plugin uploader presented by your app) on the main account to import `skills-plugin.zip` from the latest release. This is the archive containing both skills and plugin manifests. The individual raw skill ZIPs do not satisfy plugin archive uploaders. Account and workspace settings control availability. If your account has no upload surface, a GitHub URL by itself does not install an account-level skill.
+Where supported, use **Plugins → Skills → Add → Upload from your computer** (or the plugin uploader presented by your app) on the main account to import `skills-plugin.zip` from the latest release for all three skills, or `check-limits-plugin.zip` for only the silent limit-checking skill. These include plugin manifests. The individual raw skill ZIPs do not satisfy plugin archive uploaders. Account and workspace settings control availability. If your account has no upload surface, a GitHub URL by itself does not install an account-level skill.
 
 The Work execution environment must also expose an authenticated usage reader or be able to run the bundled script against a signed-in Codex runtime. Uploading the skill does not create that capability. Do not paste account access tokens into chat, the skill, or GitHub to bridge this gap.
 

@@ -1,6 +1,6 @@
 ---
 name: usage-handoff
-description: Check five-hour and weekly account allowance and save a resumable handoff at 5% remaining. Use when asked to monitor quota, protect work near a usage limit, or check remaining usage.
+description: Check five-hour and weekly account allowance and save a resumable handoff at 5% remaining. Use when asked to protect progress near a usage limit or save a quota-triggered handoff.
 ---
 
 # Usage and handoff

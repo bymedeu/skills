@@ -1,6 +1,8 @@
 # Usage helper
 
-Both skills include an identical, independently installable `scripts/usage_guard.py`.
+The handoff and continuous-work skills include an identical, independently installable `scripts/usage_guard.py`.
+
+`check-limits` instead bundles a read-only `scripts/check_limits.py`. Run it without options for agent-facing JSON, or with `--stop-at-remaining 30 --window five_hour` to evaluate a task's stop condition. `--window weekly` targets the weekly window. It exits 0 for valid data, including a reached threshold; inspect `stop_condition.reached`. A missing target window yields `status: partial` and `reached: null`. It never writes handoffs, waits, or adds user-visible status messages by itself.
 
 From either skill directory:
 

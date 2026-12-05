@@ -1,0 +1,4 @@
+interface:
+  display_name: "Continuous usage"
+  short_description: "Checkpoint, wait for a reset, and resume your task"
+  default_prompt: "Use $continuous-usage to keep working, saving a handoff and waiting for the five-hour reset at 5% remaining."

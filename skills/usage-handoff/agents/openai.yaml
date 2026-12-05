@@ -1,0 +1,4 @@
+interface:
+  display_name: "Usage handoff"
+  short_description: "Save progress before your usage allowance runs out"
+  default_prompt: "Use $usage-handoff to check my allowance and save a handoff at 5% remaining."
